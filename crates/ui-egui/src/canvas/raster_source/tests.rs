@@ -296,6 +296,32 @@ fn read_reduces_from_the_region_origin() {
 }
 
 #[test]
+fn rgb_channel_switches_reuse_the_composite_until_the_picture_changes() {
+    let mut app = app_with(8, 4, "#ff0000");
+    let ctx = app.ctx().clone();
+    let region = PixelRect::new(0, 0, 8, 4);
+    let read_channel = |app: &mut PhotocraftApp, channel: &str| {
+        app.run("channel.target", json!({"channel": channel})).unwrap();
+        let source = OverlayPrep::new(app, &ctx, 0, None, None, false).unwrap().source(app);
+        let image = read(&source, region, 1);
+        let cache = source.logs.unwrap().channel_samples.borrow();
+        (image.pixels[0], Arc::clone(&cache.regions.back().unwrap().2))
+    };
+
+    let (red, samples) = read_channel(&mut app, "red");
+    let (green, reused) = read_channel(&mut app, "green");
+    assert_eq!(red, Color32::WHITE);
+    assert_eq!(green, Color32::BLACK);
+    assert!(Arc::ptr_eq(&samples, &reused));
+
+    app.run("channel.target", json!({"channel": "composite"})).unwrap();
+    app.run("edit.fill", json!({"color": "#00ff00"})).unwrap();
+    let (green, updated) = read_channel(&mut app, "green");
+    assert_eq!(green, Color32::WHITE);
+    assert!(!Arc::ptr_eq(&samples, &updated));
+}
+
+#[test]
 fn a_channel_view_draws_its_own_picture() {
     let mut app = app_with(8, 4, "#ffffff");
     app.run("select.rect", json!({"x": 0, "y": 0, "width": 4, "height": 4})).unwrap();

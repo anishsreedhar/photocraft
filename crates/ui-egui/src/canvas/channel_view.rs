@@ -12,6 +12,8 @@
 //! grayscale values instead. The canvas draws it as a raster source (`raster_source::ChannelOverlay`),
 //! which redraws only the damage of each change.
 
+use std::sync::Arc;
+
 use egui::Color32;
 use photocraft_color::PixelFormat;
 use photocraft_doc::{AlphaChannel, ColorMode, Document};
@@ -23,7 +25,10 @@ use photocraft_raster::{Surface, from_rgba_into, to_rgba};
 
 use crate::PhotocraftApp;
 
+pub(crate) type Samples = Arc<Vec<[u8; 3]>>;
+
 struct CompositeSource<'a> {
+    rgb_samples: Option<&'a dyn Fn() -> Samples>,
     /// What printed spot inks go through on their way to the screen.
     screen: &'a Screen,
 }
@@ -159,6 +164,11 @@ fn composite(doc: &Document, r: Rect, factor: u32) -> Vec<[f32; 4]> {
         }
     }
     composite_sampled(doc, r, factor)
+}
+
+/// The 8-bit RGB values that a channel view displays over white.
+pub(super) fn rgb_samples(doc: &Document, r: Rect, factor: u32) -> Samples {
+    Arc::new(composite(doc, r, factor).into_iter().map(|p| [q(p[0]), q(p[1]), q(p[2])]).collect())
 }
 
 /// A CMYK document's inks (see [`ink_samples`]) of `r` at `factor` stride, from the [`proxy`]
@@ -320,7 +330,7 @@ pub fn gpu_pick(doc: &Document, v: &ChannelView, look: Look) -> Option<crate::gp
 /// The channel view of `r` (document pixels, sampled every `factor` px) as premultiplied pixels,
 /// or `None` when the plain composite is all there is to show.
 pub fn render(doc: &Document, v: &ChannelView, r: Rect, factor: u32, look: Look, active: Option<photocraft_doc::LayerId>) -> Option<Vec<Color32>> {
-    render_with_source(doc, v, r, factor, look, active, CompositeSource { screen: &Screen::default() })
+    render_with_source(doc, v, r, factor, look, active, CompositeSource { screen: &Screen::default(), rgb_samples: None })
 }
 
 fn render_with_source(
@@ -368,6 +378,26 @@ fn render_with_source(
     let (w, h) = (r.width().div_ceil(factor), r.height().div_ceil(factor));
     let n = (w * h) as usize;
     let mut overlays: Vec<usize> = (0..doc.channels.len()).filter(|i| v.alpha_shown(*i)).collect();
+    // Without any tint to blend, the RGB display only needs the final 8-bit samples.
+    if doc.mode == ColorMode::Rgb
+        && (1..colors).contains(&vis)
+        && overlays.is_empty()
+        && shown_mask.is_none()
+        && (doc.quick_mask.is_none() || v.quick_mask_hidden)
+        && let Some(samples) = source.rgb_samples
+    {
+        let samples = samples();
+        let visible = [v.color_visible(0), v.color_visible(1), v.color_visible(2)];
+        if vis == 1 && !in_color {
+            let channel = visible.iter().position(|&on| on)?;
+            return Some(samples.iter().map(|pixel| Color32::from_gray(pixel[channel])).collect());
+        }
+        return Some(
+            samples.iter().map(|&[r, g, b]| {
+                Color32::from_rgb(if visible[0] { r } else { 0 }, if visible[1] { g } else { 0 }, if visible[2] { b } else { 0 })
+            }).collect(),
+        );
+    }
     let gray = |s: &Surface| sample(s, r, factor).into_iter().map(|g| [g, g, g, 1.0]).collect();
     // Spot inks preview with Color Settings › Spot's dot gain, as Photoshop shows them.
     let gain = photocraft_compose::multichannel::spot_dot_gain();
@@ -600,8 +630,8 @@ impl Overlay {
 
     /// The view's pixels over `r` of `doc`, one sample every `factor` pixels from `r`'s origin, row by row
     /// (`r`'s size divided by `factor`, rounded up); `None` where it draws nothing.
-    pub(crate) fn render(&self, doc: &Document, r: Rect, factor: u32) -> Option<Vec<Color32>> {
-        render_with_source(doc, &self.view, r, factor, self.look, self.active, CompositeSource { screen: &self.screen })
+    pub(crate) fn render(&self, doc: &Document, r: Rect, factor: u32, rgb_samples: Option<&dyn Fn() -> Samples>) -> Option<Vec<Color32>> {
+        render_with_source(doc, &self.view, r, factor, self.look, self.active, CompositeSource { screen: &self.screen, rgb_samples })
     }
 }
 

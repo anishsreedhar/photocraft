@@ -8,6 +8,7 @@ use photocraft_doc::{
     AlphaChannel, ColorIndices, CompAppearance, CompLayerState, DocId, Document, Effects, FillCache, Group, Layer, LayerComp, LayerContent, LayerId, LayerMask,
     Metadata, NamedPath, Pattern, ShapeLayer, SmartContentsId, SmartObject, SmartSource, TextLayer,
 };
+use photocraft_doc::adjust::{Adjustment, LutSource};
 use photocraft_geom::{TILE_SIZE, TileCoord};
 use photocraft_raster::{Surface, Tile, decode_pixel, encode_pixel};
 
@@ -135,6 +136,7 @@ fn video_m(v: &photocraft_doc::VideoData, sink: &mut dyn Sink) -> crate::manifes
 }
 
 fn layer_m(l: &Layer, sink: &mut dyn Sink) -> LayerM {
+    let mut lookup_source = None;
     let content = match &l.content {
         LayerContent::Raster(s) => ContentM::Raster { surface: surface_m(s, sink) },
         LayerContent::Group(g) => ContentM::Group {
@@ -143,7 +145,20 @@ fn layer_m(l: &Layer, sink: &mut dyn Sink) -> LayerM {
             artboard: g.artboard.clone(),
             frame_stroke: g.frame_stroke.clone(),
         },
-        LayerContent::Adjustment(a) => ContentM::Adjustment { adjustment: a.clone() },
+        LayerContent::Adjustment(a) => {
+            let mut adjustment = a.clone();
+            if let Adjustment::ColorLookup { source, .. } = &mut adjustment
+                && let Some(original) = source.take()
+            {
+                lookup_source = Some(crate::manifest::LookupSourceM {
+                    format: original.format,
+                    blob: sink.blob(&original.bytes),
+                    data_order_bgr: original.data_order_bgr,
+                    table_order_rgb: original.table_order_rgb,
+                });
+            }
+            ContentM::Adjustment { adjustment }
+        }
         LayerContent::Fill(f) => ContentM::Fill { fill: f.clone() },
         LayerContent::Text(t) => ContentM::Text {
             text: t.text.clone(),
@@ -237,6 +252,7 @@ fn layer_m(l: &Layer, sink: &mut dyn Sink) -> LayerM {
         content,
         psd_blocks: l.psd_blocks.iter().map(|(k, d)| (hex(k), sink.blob(d))).collect(),
         psd_id: l.psd_id,
+        lookup_source,
         fill_cache: l.fill_cache.as_ref().map(|fc| FillCacheM { fill: fc.fill.clone(), surface: surface_m(&fc.surface, sink) }),
         link_group: l.link_group,
         excluded_channels: l.excluded_channels,
@@ -526,7 +542,18 @@ impl Loader<'_> {
             ContentM::Group { expanded, artboard, frame_stroke, .. } => {
                 LayerContent::Group(Group { artboard: artboard.clone(), children, expanded: *expanded, frame_stroke: frame_stroke.clone() })
             }
-            ContentM::Adjustment { adjustment } => LayerContent::Adjustment(adjustment.clone()),
+            ContentM::Adjustment { adjustment } => {
+                let mut adjustment = adjustment.clone();
+                if let (Adjustment::ColorLookup { source, .. }, Some(original)) = (&mut adjustment, &m.lookup_source) {
+                    *source = Some(LutSource {
+                        format: original.format,
+                        bytes: self.fetch.blob(&original.blob)?,
+                        data_order_bgr: original.data_order_bgr,
+                        table_order_rgb: original.table_order_rgb,
+                    });
+                }
+                LayerContent::Adjustment(adjustment)
+            }
             ContentM::Fill { fill } => LayerContent::Fill(fill.clone()),
             ContentM::Text { text, font_family, size_pt, color, transform, cache, psd_raw, runs, paragraphs, shape, orientation, antialias, warp } => {
                 LayerContent::Text(TextLayer {

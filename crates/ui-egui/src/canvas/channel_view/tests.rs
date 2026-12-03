@@ -481,7 +481,7 @@ fn uninked_spot_draws_nothing() {
     app.sync_views();
     let drawn = |app: &PhotocraftApp| {
         let st = app.session.active().unwrap();
-        Overlay::of(app, 0, &st.doc, None).and_then(|o| o.render(&st.doc, st.doc.bounds(), 1)).is_some()
+        Overlay::of(app, 0, &st.doc, None).and_then(|o| o.render(&st.doc, st.doc.bounds(), 1, None)).is_some()
     };
     let st = app.session.active().unwrap();
     assert!(prints_inks(&st.doc, &st.channel_view), "the composite and the spot are both shown");
@@ -503,7 +503,7 @@ fn printed_inks_follow_the_display_transform() {
     let plain = render(&doc, &v, doc.bounds(), 1, Look::default(), None).unwrap();
     let t = craft::cms::transform::cached(Builtin::Srgb.profile(), Builtin::DisplayP3.profile(), TransformOptions::default()).unwrap();
     let screen = Screen { encode_srgb: false, transform: Some(t.clone()) };
-    let shown = render_with_source(&doc, &v, doc.bounds(), 1, Look::default(), None, CompositeSource { screen: &screen }).unwrap();
+    let shown = render_with_source(&doc, &v, doc.bounds(), 1, Look::default(), None, CompositeSource { screen: &screen, rgb_samples: None }).unwrap();
     // x 0: solid teal; x 2: no ink of channel 0, so transparent either way.
     let mut teal = [0.0f32, 0.6, 0.65, 1.0];
     t.apply(&mut teal, 4).unwrap();
@@ -522,7 +522,7 @@ fn printed_inks_keep_their_colour_in_a_linear_document() {
     let mut v = ChannelView::default();
     v.set_alpha_visible(0, true);
     let encoded = Screen { encode_srgb: true, transform: None };
-    let shown = render_with_source(&doc, &v, doc.bounds(), 1, Look::default(), None, CompositeSource { screen: &encoded }).unwrap();
+    let shown = render_with_source(&doc, &v, doc.bounds(), 1, Look::default(), None, CompositeSource { screen: &encoded, rgb_samples: None }).unwrap();
     let (got, want) = ([shown[0].r(), shown[0].g(), shown[0].b()], [0, q(0.6), q(0.65)]);
     assert!(got.iter().zip(want).all(|(g, w)| g.abs_diff(w) <= 1), "{got:?} vs the stored {want:?}");
 }
