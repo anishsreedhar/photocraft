@@ -94,3 +94,17 @@ fn a_converted_background_gets_its_track_below_a_blank_video_layer() {
     assert_eq!(t[1]["name"], "Layer 0", "the converted Background's track comes below it: {t:?}");
     assert_eq!(history(&s).last().map(String::as_str), Some("Make Layer"));
 }
+
+#[test]
+fn a_frame_range_layer_has_its_clip_over_its_frames_only() {
+    let mut s = test_document();
+    s.execute("timeline.create", json!({"duration": 12, "fps": 24.0})).unwrap();
+    s.execute("timeline.setFrame", json!({"frame": 5})).unwrap();
+    let layer = s.execute("layer.frameRange.newLayerForFrame", json!({})).unwrap()["layer"].clone();
+    let t = tracks(&mut s);
+    let clip = &t.iter().find(|t| t["layer"] == layer).unwrap_or_else(|| panic!("no track for the frame layer: {t:?}"))["clip"];
+    let whole = &track(&t, "Top")["clip"];
+    assert!(clip["length"].as_u64() < whole["length"].as_u64(), "shorter than a whole-timeline clip: {t:?}");
+    let (start, len) = (clip["start"].as_u64().unwrap(), clip["length"].as_u64().unwrap());
+    assert!((start..start + len).contains(&5), "over the frame it was made on: {clip}");
+}

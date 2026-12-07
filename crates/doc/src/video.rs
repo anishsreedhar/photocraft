@@ -264,8 +264,9 @@ pub struct VideoTrack {
 }
 
 /// The video tracks of `doc`'s timeline, top of the stack first: one per layer except the
-/// Background, each with one clip from frame 0. A video layer's clip is as long as its footage, any
-/// other layer's spans the whole timeline. Empty without a timeline.
+/// Background, each with one clip. A layer with a frame range has its clip over those frames; otherwise
+/// the clip starts at frame 0, as long as a video layer's footage or, for any other layer, the whole
+/// timeline. Empty without a timeline.
 ///
 /// The list is read from the layer stack rather than kept beside it, so every layer change, Undo
 /// included, updates the tracks in the same step: Layer from Background adds one, Background from
@@ -276,8 +277,15 @@ pub fn layer_tracks(doc: &Document) -> Vec<VideoTrack> {
             if let Some(children) = l.children() {
                 rec(children, duration, background, out);
             } else if Some(l.id) != background {
-                let clip_len = l.video.as_ref().map_or(duration, |v| v.len().clamp(1, duration));
-                out.push(VideoTrack { layer: l.id, name: l.name.clone(), clip_start: 0, clip_len });
+                let (clip_start, clip_len) = match l.span {
+                    // A range past the timeline's end keeps one frame at its last frame.
+                    Some(span) => {
+                        let start = span.start.min(duration - 1);
+                        (start, span.end.min(duration).saturating_sub(start).max(1))
+                    }
+                    None => (0, l.video.as_ref().map_or(duration, |v| v.len().clamp(1, duration))),
+                };
+                out.push(VideoTrack { layer: l.id, name: l.name.clone(), clip_start, clip_len });
             }
         }
     }
