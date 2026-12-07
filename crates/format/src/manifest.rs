@@ -250,6 +250,9 @@ pub struct LayerM {
     /// (4-char key as hex, blob)
     pub psd_blocks: Vec<(String, Hash)>,
     pub psd_id: Option<u32>,
+    /// Original LUT file stored as a blob; older manifests carry it inline in the adjustment.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lookup_source: Option<LookupSourceM>,
     pub fill_cache: Option<FillCacheM>,
     /// Link Layers group (`None` = not linked).
     #[serde(default)]
@@ -272,6 +275,16 @@ pub struct LayerM {
     /// The layer's own XMP packet (missing in older files = none).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub xmp: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LookupSourceM {
+    pub format: photocraft_doc::adjust::LutFormat,
+    pub blob: Hash,
+    #[serde(default)]
+    pub data_order_bgr: bool,
+    #[serde(default)]
+    pub table_order_rgb: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

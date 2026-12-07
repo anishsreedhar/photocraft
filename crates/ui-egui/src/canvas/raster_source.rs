@@ -2,6 +2,7 @@
 //! the live preview and the colour management folded in, and [`ChannelOverlay`], the Channels panel's view and the
 //! Adjustment Brush's mask tint, which a second display draws over the composite or the GPU picture.
 
+use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::sync::Arc;
 
@@ -11,7 +12,7 @@ use craft::ui::primitives::Revision;
 use egui::{Color32, ColorImage};
 use photocraft_engine::display_color::CanvasDisplay;
 
-use super::channel_view::Overlay;
+use super::channel_view::{Overlay, Samples, rgb_samples};
 use super::display::{LiveProposal, cache_key, display_image};
 use super::textures::{CanvasPicture, ProxyPreview, canvas_picture, damage_since};
 use super::{Document, PhotocraftApp};
@@ -88,11 +89,48 @@ impl<S: Copy> SourceLog<S> {
     }
 }
 
+/// Composite samples are shared by RGB channel views of the same picture. Retain the
+/// whole-document and detail reads within a fixed budget, independently of the overlay revision.
+#[derive(Default)]
+struct ChannelSamples {
+    picture: Option<Shown>,
+    regions: VecDeque<(DRect, u32, Samples)>,
+}
+
+impl ChannelSamples {
+    const MAX_BYTES: usize = 96 << 20;
+
+    fn get(&mut self, picture: Shown, doc: &Document, area: DRect, factor: u32) -> Samples {
+        if self.picture != Some(picture) {
+            self.regions.clear();
+            self.picture = Some(picture);
+        }
+        let index = self.regions.iter().position(|(r, f, _)| *r == area && *f == factor);
+        if let Some(entry) = index.and_then(|index| self.regions.remove(index)) {
+            let samples = Arc::clone(&entry.2);
+            self.regions.push_back(entry);
+            return samples;
+        }
+        let bytes = |samples: &Samples| samples.capacity() * size_of::<[u8; 3]>();
+        let samples = rgb_samples(doc, area, factor);
+        if bytes(&samples) <= Self::MAX_BYTES {
+            while self.regions.len() >= 2
+                || self.regions.iter().map(|(_, _, samples)| bytes(samples)).sum::<usize>() + bytes(&samples) > Self::MAX_BYTES
+            {
+                self.regions.pop_front();
+            }
+            self.regions.push_back((area, factor, Arc::clone(&samples)));
+        }
+        samples
+    }
+}
+
 /// One document's source logs on one display, kept per `(document, display)` in the app.
 #[derive(Default)]
 pub(crate) struct SourceLogs {
     composite: SourceLog<Shown>,
     overlay: SourceLog<OverlayShown>,
+    channel_samples: RefCell<ChannelSamples>,
 }
 
 impl SourceLogs {
@@ -310,7 +348,7 @@ pub(crate) struct ChannelOverlay<'a> {
     /// The overlay's key with the tint's folded in.
     key: u64,
     revision: Revision,
-    log: Option<&'a SourceLog<OverlayShown>>,
+    logs: Option<&'a SourceLogs>,
 }
 
 /// A [`ChannelOverlay`] prepared for this pass with the app borrowed mutably, as [`CompositePrep`].
@@ -348,9 +386,9 @@ impl OverlayPrep {
 
     /// The source over `app`, the app this was prepared with.
     pub(crate) fn source(self, app: &PhotocraftApp) -> ChannelOverlay<'_> {
-        let log = app.raster_logs.get(&self.log_key).map(|l| &l.overlay);
+        let logs = app.raster_logs.get(&self.log_key);
         let picture = Picture::new(app, self.idx, self.picture, 0);
-        ChannelOverlay { picture, overlay: self.overlay, tint: self.tint, key: self.key, revision: self.revision, log }
+        ChannelOverlay { picture, overlay: self.overlay, tint: self.tint, key: self.key, revision: self.revision, logs }
     }
 }
 
@@ -367,7 +405,7 @@ impl RasterSource for ChannelOverlay<'_> {
         if since == self.revision {
             return Some(PixelRect::default());
         }
-        let seen = self.log?.find(since)?;
+        let seen = self.logs?.overlay.find(since)?;
         // Another view, look, display transform or tinted layer draws everything differently.
         if seen.view != self.key {
             return None;
@@ -379,7 +417,16 @@ impl RasterSource for ChannelOverlay<'_> {
         let doc = &self.picture.doc;
         self.picture.read(region, factor, out, |area, factor| {
             let w = area.width().div_ceil(factor) as usize;
-            let px = self.overlay.as_ref().and_then(|o| o.render(doc, area, factor));
+            // Channel commands advance the view revision without editing the document.
+            let mut shown = self.picture.shown;
+            if let Some(state) = self.picture.app.session.documents().get(self.picture.idx) {
+                shown.revision = shown.revision.saturating_sub(state.view_revision);
+            }
+            let samples = || match self.logs {
+                Some(logs) => logs.channel_samples.borrow_mut().get(shown, doc, area, factor),
+                None => rgb_samples(doc, area, factor),
+            };
+            let px = self.overlay.as_ref().and_then(|o| o.render(doc, area, factor, Some(&samples)));
             let px = match &self.tint {
                 Some(tint) => tint.over(doc, area, factor, px),
                 None => px,

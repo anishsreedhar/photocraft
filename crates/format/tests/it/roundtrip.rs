@@ -1337,12 +1337,17 @@ fn color_lookup_lut_file_round_trips_and_old_files_load() {
     use photocraft_doc::adjust::{LutFormat, LutSource};
     let lut = Some(std::sync::Arc::new(vec![0.5f32; 24]));
     let source =
-        Some(LutSource { format: LutFormat::ThreeDl, bytes: std::sync::Arc::new(b"0 1023\n0 0 0\n".to_vec()), data_order_bgr: false, table_order_rgb: false });
+        Some(LutSource { format: LutFormat::ThreeDl, bytes: std::sync::Arc::new(vec![b'\n'; 9 << 20]), data_order_bgr: true, table_order_rgb: true });
     let adj = Adjustment::ColorLookup { name: "Film.3dl".into(), lut, size: 2, tetrahedral: false, dither: false, source };
     let mut doc = Document::new("d", photocraft_doc::Size::new(4, 4), ColorMode::Rgb, SampleType::U8);
     doc.insert_above(None, Layer::new("lookup", LayerContent::Adjustment(adj.clone())));
-    let back = load_from_bytes(&save_to_bytes(&doc, &SaveOptions::default()).unwrap()).unwrap();
-    assert_eq!(back, doc, "the LUT file survives a .pcraft round trip (#6544)");
+    let bytes = save_to_bytes(&doc, &SaveOptions::default()).unwrap();
+    let zip = zip::ZipReader::new(&bytes).unwrap();
+    let manifest = zip.read(zip.find("manifest.json").unwrap(), 64 << 10).unwrap();
+    let manifest: serde_json::Value = serde_json::from_slice(&manifest).unwrap();
+    assert!(manifest["document"]["layers"][0]["lookup_source"]["blob"].is_string());
+    let back = load_from_bytes(&bytes).unwrap();
+    assert_eq!(back, doc, "the original LUT file survives without occupying the JSON item budget");
     // A .pcraft written before the field existed has no `source`: it loads as None.
     let mut v = serde_json::to_value(&adj).unwrap();
     let removed = v.as_object_mut().and_then(|o| o.values_mut().next()).and_then(|f| f.as_object_mut()).and_then(|f| f.remove("source"));
