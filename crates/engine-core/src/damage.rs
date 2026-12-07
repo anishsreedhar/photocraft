@@ -357,11 +357,12 @@ fn pixels_equal_with(a: &Document, b: &Document, video_equal: fn(&VideoData, &Vi
 fn video_frames_equal(a: &VideoData, b: &VideoData) -> bool {
     // `VideoData`'s equality already matched plate frames by index and plate.
     let frames = |x: &[photocraft_doc::VideoFrame], y: &[photocraft_doc::VideoFrame]| {
-        x.len() == y.len() && x.iter().zip(y).all(|(f, g)| match (f.pixels(), g.pixels()) {
-            (Some(f), Some(g)) => surfaces_equal(f, g),
-            (None, None) => f.plate_index() == g.plate_index(),
-            _ => false,
-        })
+        x.len() == y.len()
+            && x.iter().zip(y).all(|(f, g)| match (f.pixels(), g.pixels()) {
+                (Some(f), Some(g)) => surfaces_equal(f, g),
+                (None, None) => f.plate_index() == g.plate_index(),
+                _ => false,
+            })
     };
     *a == *b
         && frames(&a.frames, &b.frames)

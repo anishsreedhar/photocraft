@@ -70,7 +70,11 @@ fn every_shown_layer_is_a_part_where_it_was_with_its_highlight() {
     let skipped: Vec<&str> = export.skipped.iter().map(|k| k.name.as_str()).collect();
     assert!(skipped.contains(&"hidden") && skipped.iter().any(|n| n.contains("Levels")), "hidden and adjustment layers are reported as skipped: {skipped:?}");
     assert!(!names.contains(&"hidden"), "a hidden layer writes no part");
-    assert!(export.not_carried.iter().any(|n| n.name == "shade" && n.what.contains("blend mode")), "the Multiply blend is reported as not carried: {:?}", export.not_carried);
+    assert!(
+        export.not_carried.iter().any(|n| n.name == "shade" && n.what.contains("blend mode")),
+        "the Multiply blend is reported as not carried: {:?}",
+        export.not_carried
+    );
 }
 
 #[test]

@@ -19,7 +19,8 @@ const H: u32 = 8;
 fn document(depth: SampleType) -> Document {
     let mut d = Document::new("channels", Size::new(W, H), ColorMode::Rgb, depth);
     let mut s = Surface::new(PixelFormat::new(ColorMode::Rgb, depth, true));
-    let blocks: [[f32; 4]; 6] = [[0.9, 0.2, 0.1, 1.0], [0.1, 0.7, 0.3, 1.0], [0.2, 0.3, 0.8, 1.0], [0.6, 0.5, 0.4, 0.5], [0.95, 0.9, 0.05, 1.0], [0.0, 0.0, 0.0, 0.0]];
+    let blocks: [[f32; 4]; 6] =
+        [[0.9, 0.2, 0.1, 1.0], [0.1, 0.7, 0.3, 1.0], [0.2, 0.3, 0.8, 1.0], [0.6, 0.5, 0.4, 0.5], [0.95, 0.9, 0.05, 1.0], [0.0, 0.0, 0.0, 0.0]];
     for (i, c) in blocks.iter().enumerate() {
         s.fill_rect(Rect::new(i as i32 * 4, 0, i as i32 * 4 + 4, H as i32), c);
     }
@@ -38,35 +39,32 @@ fn view(shown: [bool; 3]) -> ChannelView {
 #[test]
 fn a_gpu_channel_view_shows_the_cpu_channel_views_pixels() {
     let _gpu = gpu_lock();
-    let Ok(rs) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| egui_kittest::wgpu::create_render_state(gpu_canvas::wgpu_setup(), Default::default())))
+    let Ok(rs) =
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| egui_kittest::wgpu::create_render_state(gpu_canvas::wgpu_setup(), Default::default())))
     else {
         eprintln!("skipping: no GPU adapter");
         return;
     };
     let gpu = GpuCanvas::new(&rs);
     let renderer = egui_kittest::wgpu::WgpuTestRenderer::from_render_state(rs);
-    let mut harness = egui_kittest::Harness::builder()
-        .with_size(egui::vec2(W as f32, H as f32))
-        .with_pixels_per_point(1.0)
-        .renderer(renderer)
-        .build_ui_state(
-            |ui, params: &mut ViewParams| {
-                let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(W as f32, H as f32));
-                GpuCanvas::paint(&ui.painter().with_clip_rect(rect), rect, *params);
-            },
-            ViewParams {
-                doc: 1,
-                doc_size: [W, H],
-                zoom: 1.0,
-                center: [W as f32 / 2.0, H as f32 / 2.0],
-                rotation: 0.0,
-                view_key: 1,
-                display: 0,
-                output: 0,
-                hdr: None,
-                channels: None,
-            },
-        );
+    let mut harness = egui_kittest::Harness::builder().with_size(egui::vec2(W as f32, H as f32)).with_pixels_per_point(1.0).renderer(renderer).build_ui_state(
+        |ui, params: &mut ViewParams| {
+            let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(W as f32, H as f32));
+            GpuCanvas::paint(&ui.painter().with_clip_rect(rect), rect, *params);
+        },
+        ViewParams {
+            doc: 1,
+            doc_size: [W, H],
+            zoom: 1.0,
+            center: [W as f32 / 2.0, H as f32 / 2.0],
+            rotation: 0.0,
+            view_key: 1,
+            display: 0,
+            output: 0,
+            hdr: None,
+            channels: None,
+        },
+    );
     for depth in [SampleType::U8, SampleType::U16] {
         let doc = document(depth);
         gpu.upload_buffer_full(1, &photocraft_compose::render(&doc, doc.bounds()), depth);

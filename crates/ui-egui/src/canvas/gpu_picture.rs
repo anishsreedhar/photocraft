@@ -68,7 +68,8 @@ pub(crate) fn gpu_picture(app: &mut PhotocraftApp, req: &GpuRequest<'_>) -> Opti
     let (ctx, idx, doc, output) = (req.ctx, req.idx, req.doc, req.output);
     let doc_size = [doc.size.width, doc.size.height];
     // A channel view the shader can pick out of the composite draws on the GPU, live previews included.
-    let channels = app.session.documents().get(idx).and_then(|st| super::channel_view::gpu_pick(doc, &st.channel_view, super::channel_view::Look::of(&app.session)));
+    let channels =
+        app.session.documents().get(idx).and_then(|st| super::channel_view::gpu_pick(doc, &st.channel_view, super::channel_view::Look::of(&app.session)));
     let base = |doc_key: u64, size: [u32; 2], view_key: u64, display: u8, hdr: Option<[f32; 2]>| ViewParams {
         doc: doc_key,
         doc_size: size,

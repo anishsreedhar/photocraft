@@ -123,11 +123,9 @@ pub fn active(c: &ColorState, doc: &Document) -> ViewTransform {
 /// `doc`'s linear composite to ACES2065-1, as a function of linear RGB.
 fn to_aces(c: &ColorState, doc: &Document, display: Option<u32>) -> Result<impl Fn([f32; 3]) -> [f32; 3] + use<>> {
     let src = c.canvas_display_for(doc, display)?.source.clone();
-    let t = Transform::new(&src, Builtin::AcesCg.profile(), Intent::RelativeColorimetric, false).map_err(|e| EngineError::Other(format!("colour management: {e}")))?;
-    let rows = t
-        .gpu_matrix_shaper()
-        .ok_or_else(|| EngineError::Other("the view transform needs a matrix/shaper RGB working space".into()))?
-        .matrix_rows();
+    let t = Transform::new(&src, Builtin::AcesCg.profile(), Intent::RelativeColorimetric, false)
+        .map_err(|e| EngineError::Other(format!("colour management: {e}")))?;
+    let rows = t.gpu_matrix_shaper().ok_or_else(|| EngineError::Other("the view transform needs a matrix/shaper RGB working space".into()))?.matrix_rows();
     let to_ap0 = aces2::ap1_to_ap0_matrix();
     Ok(move |rgb: [f32; 3]| {
         let ap1 = rows.map(|r| r[0] * rgb[0] + r[1] * rgb[1] + r[2] * rgb[2] + r[3]);
@@ -183,7 +181,8 @@ pub fn set(s: &mut Session, v: ViewTransform) -> Result<Value> {
 fn run(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "view.viewTransform";
     let id = p.get("transform").and_then(Value::as_str).unwrap_or("none");
-    let v = ViewTransform::from_id(id).ok_or_else(|| EngineError::BadParams { cmd: CMD.into(), msg: format!("transform `{id}` (none|srgb|rec709|displayP3)") })?;
+    let v =
+        ViewTransform::from_id(id).ok_or_else(|| EngineError::BadParams { cmd: CMD.into(), msg: format!("transform `{id}` (none|srgb|rec709|displayP3)") })?;
     set(s, v)
 }
 

@@ -30,7 +30,12 @@ fn time(name: &str, reps: usize, mut f: impl FnMut(usize)) {
         f(i);
         v.push(t.elapsed().as_secs_f64() * 1000.0);
     }
-    println!("{name:<60} {:>9.1} ms  (min {:.1}, max {:.1})", median(v.clone()), v.iter().copied().fold(f64::MAX, f64::min), v.iter().copied().fold(0.0, f64::max));
+    println!(
+        "{name:<60} {:>9.1} ms  (min {:.1}, max {:.1})",
+        median(v.clone()),
+        v.iter().copied().fold(f64::MAX, f64::min),
+        v.iter().copied().fold(0.0, f64::max)
+    );
 }
 
 /// The Channels panel's reduced composite: what every composite and colour row samples (`app::thumbs::Reduced`).

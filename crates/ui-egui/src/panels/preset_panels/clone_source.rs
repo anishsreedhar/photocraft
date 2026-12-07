@@ -213,9 +213,10 @@ pub fn panel(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
             frame_set = Some((json!({"holdFrame": hold}), None));
         }
         let line = match (slot.hold_frame, slot.frame, offset_now) {
-            (false, Some(f), _) if slot.frame_follows => {
-                crate::i18n::fmt(tl!("Samples frame {frame}, where the source was set, until the first stroke keeps the gap"), &[("frame", &(f + 1).to_string())])
-            }
+            (false, Some(f), _) if slot.frame_follows => crate::i18n::fmt(
+                tl!("Samples frame {frame}, where the source was set, until the first stroke keeps the gap"),
+                &[("frame", &(f + 1).to_string())],
+            ),
             (true, Some(f), _) => crate::i18n::fmt(tl!("Samples frame {frame}"), &[("frame", &(f + 1).to_string())]),
             (true, None, _) => tl!("Samples the frame on screen until a source is set").to_string(),
             (false, _, 0) => tl!("Samples the frame being painted").to_string(),

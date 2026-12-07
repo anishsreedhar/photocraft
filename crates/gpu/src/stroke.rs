@@ -61,11 +61,10 @@ pub(crate) struct GpuStroke {
 impl StrokeKit {
     fn new(device: &wgpu::Device) -> Result<Self, Unsupported> {
         let (dab_src, _) = SHADER.split_once("//!composite").ok_or_else(|| Unsupported("stroke shader".into()))?;
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("pc_stroke_dab"), source: wgpu::ShaderSource::Wgsl(dab_src.into()) });
-        let dab_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("pc_stroke_dab"),
-            entries: &[uniform(0), storage(1, false)],
-        });
+        let module =
+            device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("pc_stroke_dab"), source: wgpu::ShaderSource::Wgsl(dab_src.into()) });
+        let dab_bgl =
+            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("pc_stroke_dab"), entries: &[uniform(0), storage(1, false)] });
         let dab = pipeline(device, "pc_stroke_dab", &dab_bgl, &module, "cs_dab");
         Ok(Self { dab_bgl, dab, comp_bgl: HashMap::new() })
     }
@@ -79,7 +78,8 @@ impl StrokeKit {
         if let std::collections::hash_map::Entry::Vacant(slot) = self.comp_bgl.entry(format) {
             let (_, comp_src) = SHADER.split_once("//!composite").ok_or_else(|| Unsupported("stroke shader".into()))?;
             let src = comp_src.replace("{{FORMAT}}", name);
-            let module = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("pc_stroke_composite"), source: wgpu::ShaderSource::Wgsl(src.into()) });
+            let module =
+                device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("pc_stroke_composite"), source: wgpu::ShaderSource::Wgsl(src.into()) });
             let bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("pc_stroke_composite"),
                 entries: &[
@@ -88,13 +88,21 @@ impl StrokeKit {
                     wgpu::BindGroupLayoutEntry {
                         binding: 2,
                         visibility: wgpu::ShaderStages::COMPUTE,
-                        ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: false }, view_dimension: wgpu::TextureViewDimension::D2, multisampled: false },
+                        ty: wgpu::BindingType::Texture {
+                            sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                            view_dimension: wgpu::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
                         count: None,
                     },
                     wgpu::BindGroupLayoutEntry {
                         binding: 3,
                         visibility: wgpu::ShaderStages::COMPUTE,
-                        ty: wgpu::BindingType::StorageTexture { access: wgpu::StorageTextureAccess::WriteOnly, format, view_dimension: wgpu::TextureViewDimension::D2 },
+                        ty: wgpu::BindingType::StorageTexture {
+                            access: wgpu::StorageTextureAccess::WriteOnly,
+                            format,
+                            view_dimension: wgpu::TextureViewDimension::D2,
+                        },
                         count: None,
                     },
                 ],
@@ -192,7 +200,9 @@ impl Compositor {
                 let cells = if r.is_empty() {
                     Vec::new()
                 } else {
-                    (r.y0.div_euclid(page)..=(r.y1 - 1).div_euclid(page)).flat_map(|cy| (r.x0.div_euclid(page)..=(r.x1 - 1).div_euclid(page)).map(move |cx| (cx, cy))).collect()
+                    (r.y0.div_euclid(page)..=(r.y1 - 1).div_euclid(page))
+                        .flat_map(|cy| (r.x0.div_euclid(page)..=(r.x1 - 1).div_euclid(page)).map(move |cx| (cx, cy)))
+                        .collect()
                 };
                 (r, cells)
             })

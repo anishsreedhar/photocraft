@@ -232,8 +232,7 @@ fn copy_css_puts_the_layers_css_on_the_clipboard() {
 #[test]
 fn every_window_panel_item_is_enabled() {
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), Default::default());
-    let panels: Vec<&str> =
-        crate::menu_catalog::CATALOG.iter().map(|row| row.3).filter(|id| crate::panel_docking::toggle_panel(id).is_some()).collect();
+    let panels: Vec<&str> = crate::menu_catalog::CATALOG.iter().map(|row| row.3).filter(|id| crate::panel_docking::toggle_panel(id).is_some()).collect();
     assert!(panels.contains(&"window.panel.cloneSource") && panels.contains(&"window.panel.timeline"), "{panels:?}");
     for with_document in [false, true] {
         if with_document {

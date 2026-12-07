@@ -268,7 +268,14 @@ fn source_frame(slot: &crate::presets::clone_source::CloneSource, doc: &Arc<Docu
     let Some(t) = &doc.timeline else { return Ok(None) };
     let want = slot.source_frame(painting);
     let frame = usize::try_from(want).ok().filter(|&f| f < t.duration).ok_or_else(|| {
-        bad(cmd, format!("the clone source samples frame {}, outside the timeline's frames 1 to {}; change its frame offset or move the playhead", want.saturating_add(1), t.duration))
+        bad(
+            cmd,
+            format!(
+                "the clone source samples frame {}, outside the timeline's frames 1 to {}; change its frame offset or move the playhead",
+                want.saturating_add(1),
+                t.duration
+            ),
+        )
     })?;
     if frame == t.current {
         return Ok(None);
@@ -276,7 +283,10 @@ fn source_frame(slot: &crate::presets::clone_source::CloneSource, doc: &Arc<Docu
     if let Some(kept) = FrameMemo::get(doc, frame) {
         return Ok(Some((kept, frame)));
     }
-    let at = Arc::new(photocraft_engine_core::video_cmds::at_frame(doc, frame).map_err(|why| bad(cmd, format!("the clone source frame {} can't be read: {why}", frame + 1)))?);
+    let at = Arc::new(
+        photocraft_engine_core::video_cmds::at_frame(doc, frame)
+            .map_err(|why| bad(cmd, format!("the clone source frame {} can't be read: {why}", frame + 1)))?,
+    );
     FrameMemo::keep(doc, frame, &at);
     Ok(Some((at, frame)))
 }

@@ -544,7 +544,8 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
     }
     if let Some(v) = p.get("frameOffset").filter(|v| !v.is_null()) {
         let max = i64::try_from(crate::timeline_cmds::MAX_DURATION).unwrap_or(i64::MAX);
-        slot.frame_offset = v.as_i64().filter(|n| n.abs() < max).ok_or_else(|| bad(CMD, format!("frameOffset must be a whole number of frames within ±{max}")))?;
+        slot.frame_offset =
+            v.as_i64().filter(|n| n.abs() < max).ok_or_else(|| bad(CMD, format!("frameOffset must be a whole number of frames within ±{max}")))?;
         slot.frame_follows = false;
     }
     if let Some(b) = p.get("holdFrame").and_then(Value::as_bool) {

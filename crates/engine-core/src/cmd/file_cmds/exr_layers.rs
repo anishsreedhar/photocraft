@@ -117,7 +117,8 @@ pub fn layers_to_exr_bytes(s: &Session, p: &Value) -> Result<ExrExport> {
         layers.push(ExrLayer { name: part.name.clone(), pixels: render(&alone)? });
     }
     export.parts = part_names(layers.iter().map(|l| l.name.as_str()));
-    let spec = LayeredExr { width: doc.size.width, height: doc.size.height, icc: doc.icc_profile.as_ref().map(|v| v.as_slice()), layers, half, straight, compression };
+    let spec =
+        LayeredExr { width: doc.size.width, height: doc.size.height, icc: doc.icc_profile.as_ref().map(|v| v.as_slice()), layers, half, straight, compression };
     let (bytes, warnings) = encode_layered_exr(spec).map_err(|e| EngineError::Other(e.to_string()))?;
     export.bytes = bytes;
     export.warnings = warnings;
@@ -210,7 +211,10 @@ fn alone_in_groups(doc: &Document, part: &Planned<'_>) -> Document {
 fn render(doc: &Document) -> Result<Vec<f32>> {
     let bounds = doc.bounds();
     let width = bounds.width() as usize;
-    let len = width.checked_mul(bounds.height() as usize).and_then(|n| n.checked_mul(4)).ok_or_else(|| EngineError::Other("Layers to OpenEXR: the canvas is too large".into()))?;
+    let len = width
+        .checked_mul(bounds.height() as usize)
+        .and_then(|n| n.checked_mul(4))
+        .ok_or_else(|| EngineError::Other("Layers to OpenEXR: the canvas is too large".into()))?;
     let mut px = Vec::new();
     px.try_reserve_exact(len).map_err(|_| EngineError::Other("Layers to OpenEXR: not enough memory for a layer of this canvas".into()))?;
     px.resize(len, 0.0f32);

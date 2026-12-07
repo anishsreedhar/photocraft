@@ -113,9 +113,14 @@ pub fn rgb_to_xyz(c: &Chromaticities, y: f32) -> M3 {
     let x = c.white[0] * y / c.white[1];
     let z = (1.0 - c.white[0] - c.white[1]) * y / c.white[1];
     let d = c.red[0] * (c.blue[1] - c.green[1]) + c.blue[0] * (c.green[1] - c.red[1]) + c.green[0] * (c.red[1] - c.blue[1]);
-    let sr = (x * (c.blue[1] - c.green[1]) - c.green[0] * (y * (c.blue[1] - 1.0) + c.blue[1] * (x + z)) + c.blue[0] * (y * (c.green[1] - 1.0) + c.green[1] * (x + z))) / d;
-    let sg = (x * (c.red[1] - c.blue[1]) + c.red[0] * (y * (c.blue[1] - 1.0) + c.blue[1] * (x + z)) - c.blue[0] * (y * (c.red[1] - 1.0) + c.red[1] * (x + z))) / d;
-    let sb = (x * (c.green[1] - c.red[1]) - c.red[0] * (y * (c.green[1] - 1.0) + c.green[1] * (x + z)) + c.green[0] * (y * (c.red[1] - 1.0) + c.red[1] * (x + z))) / d;
+    let sr = (x * (c.blue[1] - c.green[1]) - c.green[0] * (y * (c.blue[1] - 1.0) + c.blue[1] * (x + z))
+        + c.blue[0] * (y * (c.green[1] - 1.0) + c.green[1] * (x + z)))
+        / d;
+    let sg =
+        (x * (c.red[1] - c.blue[1]) + c.red[0] * (y * (c.blue[1] - 1.0) + c.blue[1] * (x + z)) - c.blue[0] * (y * (c.red[1] - 1.0) + c.red[1] * (x + z))) / d;
+    let sb = (x * (c.green[1] - c.red[1]) - c.red[0] * (y * (c.green[1] - 1.0) + c.green[1] * (x + z))
+        + c.green[0] * (y * (c.red[1] - 1.0) + c.red[1] * (x + z)))
+        / d;
     [
         [sr * c.red[0], sr * c.red[1], sr * (1.0 - c.red[0] - c.red[1])],
         [sg * c.green[0], sg * c.green[1], sg * (1.0 - c.green[0] - c.green[1])],
@@ -434,11 +439,7 @@ fn reach_m_from_table(h: f32, table: &[f32; TOTAL_TABLE_SIZE]) -> f32 {
 }
 
 fn reinhard_remap(scale: f32, nd: f32, invert: bool) -> f32 {
-    if invert {
-        if nd >= 1.0 { scale } else { scale * -(nd / (nd - 1.0)) }
-    } else {
-        scale * nd / (1.0 + nd)
-    }
+    if invert { if nd >= 1.0 { scale } else { scale * -(nd / (nd - 1.0)) } } else { scale * nd / (1.0 + nd) }
 }
 
 fn toe(x: f32, limit: f32, k1_in: f32, k2_in: f32, invert: bool) -> f32 {
@@ -675,8 +676,15 @@ impl OdtParams {
         let j_intersect_source = solve_j_intersect(j, m, hdp.focus_j, self.limit_j_max, slope_gain);
         let gamut_slope = compute_compression_vector_slope(j_intersect_source, hdp.focus_j, self.limit_j_max, slope_gain);
         let j_intersect_cusp = solve_j_intersect(hdp.jm_cusp[0], hdp.jm_cusp[1], hdp.focus_j, self.limit_j_max, slope_gain);
-        let gamut_boundary_m =
-            find_gamut_boundary_intersection(hdp.jm_cusp, self.limit_j_max, hdp.gamma_top_inv, hdp.gamma_bottom_inv, j_intersect_source, gamut_slope, j_intersect_cusp);
+        let gamut_boundary_m = find_gamut_boundary_intersection(
+            hdp.jm_cusp,
+            self.limit_j_max,
+            hdp.gamma_top_inv,
+            hdp.gamma_bottom_inv,
+            j_intersect_source,
+            gamut_slope,
+            j_intersect_cusp,
+        );
         if gamut_boundary_m <= 0.0 {
             return [j, 0.0, h];
         }

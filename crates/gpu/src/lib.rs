@@ -151,8 +151,8 @@ mod pipelines;
 pub mod readback;
 mod setup;
 mod stroke;
-pub use stroke::STROKE_BUDGET;
 pub use setup::{BuildFailure, BuildFailureKind};
+pub use stroke::STROKE_BUDGET;
 mod textures;
 
 #[cfg(test)]

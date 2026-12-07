@@ -352,7 +352,8 @@ fn a_large_brush_previews_on_the_gpu_without_uploading_layer_tiles() {
             app.run("edit.fill", json!({"color": "#1a2550"})).expect("fill");
             app.run("layer.new.layer", json!({})).expect("layer");
             app.run("tools.setColors", json!({"foreground": "#f0c020"})).expect("colours");
-            app.run("tools.setBrush", json!({"brush": {"size": 600, "hardness": 0.0, "flow": 0.6, "pressureSize": false, "smoothing": {"amount": 0.0}}})).expect("brush");
+            app.run("tools.setBrush", json!({"brush": {"size": 600, "hardness": 0.0, "flow": 0.6, "pressureSize": false, "smoothing": {"amount": 0.0}}}))
+                .expect("brush");
             app.run("prefs.set", json!({"path": "performance.largeBrushGpuPreview", "value": on})).expect("pref");
             app.sync_views();
         }

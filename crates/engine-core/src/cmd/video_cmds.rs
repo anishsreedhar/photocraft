@@ -264,7 +264,7 @@ fn check_frame_growth(frames: usize, original_frames: Option<usize>) -> Result<(
 }
 
 fn new_blank(s: &mut Session, _p: &Value) -> Result<Value> {
-    let id = s.edit("New Blank Video Layer", |doc, active| {
+    let id = s.edit("Add Blank Video Layer", |doc, active| {
         store(doc);
         let fmt = doc.pixel_format();
         if doc.timeline.is_none() {
@@ -696,7 +696,12 @@ fn decode_frame(
 }
 
 /// [`decode_frame`] of the file at `f`.
-fn read_frame(f: &std::path::Path, fmt: photocraft_color::PixelFormat, opts: &photocraft_io::ImportOptions, size: Option<photocraft_doc::Size>) -> Result<Surface> {
+fn read_frame(
+    f: &std::path::Path,
+    fmt: photocraft_color::PixelFormat,
+    opts: &photocraft_io::ImportOptions,
+    size: Option<photocraft_doc::Size>,
+) -> Result<Surface> {
     let bytes = crate::allocation::read_file_within(f, footage_byte_limit()).map_err(|e| EngineError::Other(format!("read `{}`: {e}", f.display())))?;
     decode_frame(f, &bytes, fmt, opts, size)
 }

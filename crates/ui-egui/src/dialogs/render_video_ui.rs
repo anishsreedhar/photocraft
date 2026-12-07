@@ -17,8 +17,7 @@ pub(crate) const KEY: &str = "renderVideoFormat";
 const COMMAND: &str = "file.export.renderVideo";
 
 /// The types Render Video writes, as `format` and its label: one file per frame, or one animated GIF.
-pub(crate) const FORMATS: [(&str, &str); 6] =
-    [("png", "PNG"), ("exr", "OpenEXR"), ("tif", "TIFF"), ("jpg", "JPEG"), ("tga", "Targa"), ("gif", "Animated GIF")];
+pub(crate) const FORMATS: [(&str, &str); 6] = [("png", "PNG"), ("exr", "OpenEXR"), ("tif", "TIFF"), ("jpg", "JPEG"), ("tga", "Targa"), ("gif", "Animated GIF")];
 
 /// The type the dialog starts at the first time.
 const DEFAULT_FORMAT: &str = "png";

@@ -114,12 +114,8 @@ pub fn encode_layered_exr(spec: LayeredExr<'_>) -> Result<(Vec<u8>, Vec<String>)
     }
     let mut image = exr::image::Image::from_layers(ImageAttributes::new(IntegerBounds::from_dimensions((w, h))), parts);
     // Linear sRGB primaries and white point (ITU-R BT.709), stated so a reader need not assume them.
-    image.attributes.chromaticities = Some(exr::meta::attribute::Chromaticities {
-        red: Vec2(0.64, 0.33),
-        green: Vec2(0.30, 0.60),
-        blue: Vec2(0.15, 0.06),
-        white: Vec2(0.3127, 0.3290),
-    });
+    image.attributes.chromaticities =
+        Some(exr::meta::attribute::Chromaticities { red: Vec2(0.64, 0.33), green: Vec2(0.30, 0.60), blue: Vec2(0.15, 0.06), white: Vec2(0.3127, 0.3290) });
     let mut cursor = std::io::Cursor::new(Vec::new());
     let writer = image.write();
     #[cfg(target_arch = "wasm32")]
