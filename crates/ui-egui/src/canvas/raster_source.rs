@@ -114,9 +114,7 @@ impl ChannelSamples {
         let bytes = |samples: &Samples| samples.capacity() * size_of::<[u8; 3]>();
         let samples = rgb_samples(doc, area, factor);
         if bytes(&samples) <= Self::MAX_BYTES {
-            while self.regions.len() >= 2
-                || self.regions.iter().map(|(_, _, samples)| bytes(samples)).sum::<usize>() + bytes(&samples) > Self::MAX_BYTES
-            {
+            while self.regions.len() >= 2 || self.regions.iter().map(|(_, _, samples)| bytes(samples)).sum::<usize>() + bytes(&samples) > Self::MAX_BYTES {
                 self.regions.pop_front();
             }
             self.regions.push_back((area, factor, Arc::clone(&samples)));

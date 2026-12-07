@@ -393,9 +393,10 @@ fn render_with_source(
             return Some(samples.iter().map(|pixel| Color32::from_gray(pixel[channel])).collect());
         }
         return Some(
-            samples.iter().map(|&[r, g, b]| {
-                Color32::from_rgb(if visible[0] { r } else { 0 }, if visible[1] { g } else { 0 }, if visible[2] { b } else { 0 })
-            }).collect(),
+            samples
+                .iter()
+                .map(|&[r, g, b]| Color32::from_rgb(if visible[0] { r } else { 0 }, if visible[1] { g } else { 0 }, if visible[2] { b } else { 0 }))
+                .collect(),
         );
     }
     let gray = |s: &Surface| sample(s, r, factor).into_iter().map(|g| [g, g, g, 1.0]).collect();

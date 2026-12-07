@@ -1336,8 +1336,7 @@ fn color_lookup_lut_file_round_trips_and_old_files_load() {
     use photocraft_doc::Adjustment;
     use photocraft_doc::adjust::{LutFormat, LutSource};
     let lut = Some(std::sync::Arc::new(vec![0.5f32; 24]));
-    let source =
-        Some(LutSource { format: LutFormat::ThreeDl, bytes: std::sync::Arc::new(vec![b'\n'; 9 << 20]), data_order_bgr: true, table_order_rgb: true });
+    let source = Some(LutSource { format: LutFormat::ThreeDl, bytes: std::sync::Arc::new(vec![b'\n'; 9 << 20]), data_order_bgr: true, table_order_rgb: true });
     let adj = Adjustment::ColorLookup { name: "Film.3dl".into(), lut, size: 2, tetrahedral: false, dither: false, source };
     let mut doc = Document::new("d", photocraft_doc::Size::new(4, 4), ColorMode::Rgb, SampleType::U8);
     doc.insert_above(None, Layer::new("lookup", LayerContent::Adjustment(adj.clone())));

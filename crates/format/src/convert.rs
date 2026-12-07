@@ -4,11 +4,11 @@
 use std::sync::Arc;
 
 use photocraft_color::{PixelFormat, SampleType};
+use photocraft_doc::adjust::{Adjustment, LutSource};
 use photocraft_doc::{
     AlphaChannel, ColorIndices, CompAppearance, CompLayerState, DocId, Document, Effects, FillCache, Group, Layer, LayerComp, LayerContent, LayerId, LayerMask,
     Metadata, NamedPath, Pattern, ShapeLayer, SmartContentsId, SmartObject, SmartSource, TextLayer,
 };
-use photocraft_doc::adjust::{Adjustment, LutSource};
 use photocraft_geom::{TILE_SIZE, TileCoord};
 use photocraft_raster::{Surface, Tile, decode_pixel, encode_pixel};
 
