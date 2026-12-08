@@ -1133,6 +1133,21 @@ fn the_history_budget_is_the_stored_memory_usage_on_native() {
     assert_eq!(s.prefs().performance.history_budget_bytes(), 8192 << 20);
 }
 
+/// The feathered-mask cache grows with Memory Usage: at the default, the ~1 GB of feathered masks a
+/// 26 MP 16-bit PSB with 19 of them needs fits, so its renders stop blurring every mask again; a
+/// small Memory Usage keeps the compositor's floor.
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn the_mask_cache_follows_memory_usage_and_keeps_its_floor() {
+    let budget = |mb: u32| Performance { memory_usage_mb: mb, ..Performance::default() }.mask_cache_budget_bytes();
+    let floor = photocraft_compose::masks::CACHE_BUDGET;
+    assert!(budget(DEFAULT_MEMORY_USAGE_MB) >= 1100 << 20, "the default holds a 1 GB set of masks: {}", budget(DEFAULT_MEMORY_USAGE_MB));
+    assert!(budget(32768) > budget(DEFAULT_MEMORY_USAGE_MB), "more Memory Usage, a larger cache");
+    for mb in [0, 1, 1024] {
+        assert_eq!(budget(mb), floor, "{mb} MB keeps the floor");
+    }
+}
+
 /// The web build honours Memory Usage up to its cap: below and at it as stored, above it the cap.
 #[test]
 fn the_web_build_caps_memory_usage() {

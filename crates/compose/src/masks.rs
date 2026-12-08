@@ -7,6 +7,7 @@
 
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use photocraft_color::{ColorMode, PixelFormat, SampleType};
@@ -87,12 +88,30 @@ pub(crate) fn purge() {
     c.in_flight.clear();
 }
 
-/// Entries kept (least recently used dropped first).
-const CAPACITY: usize = 64;
+/// Entries kept (least recently used dropped first); the byte budget bounds their pixels. Reduced
+/// previews (the zoomed-out proxy, thumbnails, histograms) scale every mask afresh, so each adds an
+/// entry per feathered mask: a document with a few dozen of them needs room for those beside the
+/// full-size masks every refresh reuses, or the previews evict them.
+const CAPACITY: usize = 512;
 
-/// Accounted pixel-byte limit of the combined-mask cache. Five 50 MP U8 input/U16 result pairs
-/// fit, while the hard cap still bounds retention for larger documents or more active masks.
+/// The smallest accounted pixel-byte limit of the combined-mask cache, and its limit until
+/// [`set_cache_budget`] is called. Five 50 MP U8 input/U16 result pairs fit.
 pub const CACHE_BUDGET: usize = 768 << 20;
+
+static BUDGET: AtomicUsize = AtomicUsize::new(CACHE_BUDGET);
+
+/// Set the combined-mask cache's accounted pixel-byte limit, never below [`CACHE_BUDGET`]. A render
+/// needs every feathered mask it draws at once: when they take more than the limit, each render
+/// evicts the masks the next one needs, so every refresh blurs them again (and the GPU uploads
+/// them again). Entries over a lowered limit go on the next insert.
+pub fn set_cache_budget(bytes: usize) {
+    BUDGET.store(bytes.max(CACHE_BUDGET), Ordering::Relaxed);
+}
+
+/// The combined-mask cache's current accounted pixel-byte limit.
+pub fn cache_budget() -> usize {
+    BUDGET.load(Ordering::Relaxed)
+}
 
 enum CachedMask {
     Hit(Surface),
@@ -130,7 +149,7 @@ fn finish_mask(c: &Mutex<Cache>, k: u64, slot: &Arc<OnceLock<Surface>>, generati
         let bytes = entry_bytes(&surface, pixel_input.as_ref());
         let mut c = c.lock().unwrap_or_else(|e| e.into_inner());
         if c.in_flight.get(&k).and_then(Weak::upgrade).is_some_and(|active| Arc::ptr_eq(&active, slot)) {
-            c.insert(k, surface.clone(), pixel_input, bytes, CACHE_BUDGET, generation);
+            c.insert(k, surface.clone(), pixel_input, bytes, cache_budget(), generation);
         }
         surface
     })

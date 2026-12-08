@@ -890,6 +890,15 @@ impl Performance {
         usize::try_from(bytes).unwrap_or(usize::MAX)
     }
 
+    /// The feathered and vector mask cache's budget, in bytes: a quarter of Memory Usage, never
+    /// below the compositor's own floor. Every feathered mask a render draws must fit at once, or
+    /// each refresh blurs them all again; large documents with many feathered adjustment masks
+    /// need more than a fixed budget allows.
+    pub fn mask_cache_budget_bytes(&self) -> usize {
+        let quarter = u64::from(self.effective_memory_usage_mb()).saturating_mul(1 << 20) / 4;
+        usize::try_from(quarter).unwrap_or(usize::MAX).max(photocraft_compose::masks::CACHE_BUDGET)
+    }
+
     /// The layer-effect cache budget the build honours, in bytes: [`Performance::effect_cache_mb`],
     /// capped at 1536 MB on 32-bit builds (the web and 32-bit Windows).
     pub fn effect_cache_budget_bytes(&self) -> usize {
@@ -2138,7 +2147,7 @@ impl Session {
     }
 
     /// Push engine-relevant preferences into live state: every document's history limit and
-    /// linearity, the transform and layer-effect cache budgets and the text engine's
+    /// linearity, the transform, layer-effect and mask cache budgets and the text engine's
     /// missing-glyph protection.
     pub fn apply_prefs(&mut self) {
         self.scratch_runtime.get_or_insert_with(crate::scratch::Runtime::default);
@@ -2160,6 +2169,7 @@ impl Session {
             }
         }
         photocraft_compose::set_effect_cache_budget(budget);
+        photocraft_compose::masks::set_cache_budget(self.prefs().performance.mask_cache_budget_bytes());
         // Without waiting for the system font scan: this runs on the UI thread at launch.
         photocraft_text::set_shared_missing_glyph_protection(self.prefs().type_.missing_glyph_protection());
         for applied in &crate::registry::hooks().prefs_applied {
